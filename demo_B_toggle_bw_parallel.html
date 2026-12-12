@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>研究デモ B（平行移動）</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;color:#171717;background:#fff;color-scheme:light;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh}button,input{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible{outline:3px solid #1769e0;outline-offset:4px}[hidden]{display:none!important}
+#settings{max-width:460px;margin:auto;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}h1{font-size:25px;text-align:center;letter-spacing:.055em;margin:0 0 22px}h2,label.label{font-size:15px;font-weight:700;margin:0 0 10px;display:block;line-height:1.55}.section{border-top:1px solid #e6e6e6;padding:17px 0}.modes{display:grid;grid-template-columns:1fr 1fr;gap:9px}.mode{display:flex;justify-content:center;align-items:center;gap:8px;border:1px solid #d5d5d5;background:white;color:#191919;border-radius:11px;min-height:46px;font-weight:600;font-size:15px}.mode[aria-pressed=true]{background:#eef4ff;border:2px solid #2563c9;color:#174b9c}.sample{width:34px;height:13px;border-radius:3px;border:1px solid #adadad;flex-shrink:0}.wb{background:linear-gradient(to top,#000 50%,#fff 50%)}.bw{background:linear-gradient(to top,#fff 50%,#000 50%)}.value{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin:1px 0 2px;line-height:1.3}input[type=range]{display:block;width:100%;height:28px;margin:5px 0;accent-color:#2563c9;cursor:pointer}.ends{display:flex;justify-content:space-between;gap:8px;color:#626262;font-size:11px;line-height:1.45}.help{font-size:12px;color:#626262;line-height:1.55;margin:8px 0 0}.graph{display:block;width:100%;max-height:241px;overflow:visible}.graph text{fill:#505050;font-family:inherit}.graph .axis{stroke:#767676;stroke-width:1.15}.graph .grid{stroke:#e7e7e7;stroke-dasharray:3 4}.graph #line{stroke:#2563c9;stroke-width:3.2;fill:none;stroke-linejoin:round;stroke-linecap:round}.graph #handle{fill:#fff;stroke:#2563c9;stroke-width:2.5;cursor:ns-resize;touch-action:none}.graph #hit{fill:transparent;cursor:ns-resize;touch-action:none}.graph #finish{stroke:#a3a3a3;stroke-dasharray:4 4}.start{display:block;width:100%;min-height:52px;border:0;color:white;background:#171717;border-radius:12px;font-weight:700;font-size:17px}.start:disabled{opacity:.55;cursor:wait}.instructions{font-size:13px;line-height:1.6;margin:0 0 12px;color:#454545}.status{font-size:13px;color:#9b2929;line-height:1.6;margin:10px 0 0}.footer{text-align:center;font-size:11px;color:#666;line-height:1.5;margin:10px 0 0}#surface{position:fixed;inset:0;z-index:10;background:#fff;touch-action:manipulation;cursor:pointer;outline:0}#preview{height:165px;width:94px;margin:0 auto;border:3px solid #555;border-radius:13px;overflow:hidden;background:#fff}body.running{overflow:hidden;overscroll-behavior:none}@media(max-width:360px){#settings{padding-left:16px;padding-right:16px}.mode{gap:5px}.sample{width:26px}}
+</style>
+</head>
+<body>
+<main id="settings">
+  <h1>研究デモ B</h1>
+  <section class="section" aria-labelledby="modeTitle">
+    <h2 id="modeTitle">画面の色の変化</h2>
+    <div class="modes" role="group" aria-labelledby="modeTitle">
+      <button class="mode" id="whiteBlack" type="button" aria-pressed="true">白 → 黒 <span class="sample wb" aria-hidden="true"></span></button>
+      <button class="mode" id="blackWhite" type="button" aria-pressed="false">黒 → 白 <span class="sample bw" aria-hidden="true"></span></button>
+    </div>
+  </section>
+  <section class="section">
+    <label class="label" for="distance">画面全体の色が切り替わる持ち上げ距離</label>
+    <div class="value" id="distanceValue">20 cm</div>
+    <input id="distance" type="range" min="5" max="40" step="1" value="20" aria-describedby="distanceHelp">
+    <div class="ends"><span>5 cm</span><span>20 cm</span><span>40 cm</span></div>
+    <p class="help" id="distanceHelp">机に置いた状態を0 cmとし、水平のまま真上に持ち上げます。距離は加速度からの推定値です。</p>
+  </section>
+  <section class="section">
+    <h2>色の広がり方（下から上）</h2>
+    <svg id="graph" class="graph" viewBox="0 0 340 225" role="img" aria-label="持ち上げ距離と色の広がりの関係。グラフの丸または下のスライダーで変化のタイミングを調節できます。">
+      <g class="grid"><path d="M59 20H318 M59 57.5H318 M59 95H318 M59 132.5H318 M59 170H318"/><path d="M123.75 20V170 M188.5 20V170 M253.25 20V170 M318 20V170"/></g>
+      <path class="axis" fill="none" d="M59 20V170H318"/>
+      <text id="axisTop" x="49" y="24" text-anchor="end" font-size="12">黒</text><text x="49" y="99" text-anchor="end" font-size="11">半分</text><text id="axisBottom" x="49" y="174" text-anchor="end" font-size="12">白</text>
+      <text x="13" y="95" transform="rotate(-90 13 95)" text-anchor="middle" font-size="12">色の広がり</text>
+      <g font-size="11" text-anchor="middle"><text x="59" y="188">0</text><text x="123.75" y="188">10</text><text x="188.5" y="188">20</text><text x="253.25" y="188">30</text><text x="318" y="188">40</text></g>
+      <text x="188.5" y="211" text-anchor="middle" font-size="12">持ち上げ距離（cm・推定）</text>
+      <line id="finish" x1="0" y1="20" x2="0" y2="170"/><path id="line"/><circle id="handle" r="6"/><circle id="hit" r="22"/>
+    </svg>
+    <label for="curve" class="label" style="font-size:13px;margin-bottom:1px">色が広がるタイミング</label>
+    <input id="curve" type="range" min="0.4" max="4" step="0.1" value="1">
+    <div class="ends"><span>最初に大きく広がる</span><span>最後に大きく広がる</span></div>
+    <p class="help">グラフの丸を上下に動かしても調節できます。</p>
+    <label for="middle" class="label" style="font-size:13px;margin-top:18px">途中の加速</label>
+    <input id="middle" type="range" min="1" max="3" step="0.1" value="1">
+    <div class="ends"><span>なし</span><span>中盤で急速に広がる</span></div>
+    <label for="softness" class="label" style="font-size:13px;margin-top:18px">境界のやわらかさ</label>
+    <div class="value" id="softValue">12%</div>
+    <input id="softness" type="range" min="0" max="40" step="1" value="12">
+    <div class="ends"><span>くっきり</span><span>なだらか</span></div>
+    <div class="modes" style="margin-top:16px;grid-template-columns:repeat(3,1fr)">
+      <button class="mode" id="early" type="button">序盤</button><button class="mode" id="even" type="button">均等</button><button class="mode" id="late" type="button">終盤</button>
+    </div>
+  </section>
+  <section class="section">
+    <h2>手動プレビュー（センサー不要）</h2>
+    <div id="preview" aria-label="色の広がりのプレビュー"></div>
+    <label class="label" for="previewDist" style="margin-top:12px">持ち上げ距離：<span id="previewValue">0 cm</span></label>
+    <input id="previewDist" type="range" min="0" max="40" step="1" value="0">
+    <div class="ends"><span>0 cm</span><span>40 cm</span></div>
+  </section>
+  <section class="section" style="padding-bottom:0">
+    <p class="instructions">スマホを画面が上になるように机に置き、スタートを押してください。準備中は動かさず、設定画面が消えてから水平のまま真上に1回持ち上げ、止めてください。</p>
+    <button class="start" id="start" type="button">スタート</button>
+    <p class="status" id="status" role="status" hidden></p>
+    <p class="footer">体験中は画面をタップすると設定に戻ります。次の試行では机に戻してからスタートしてください。</p>
+  </section>
+</main>
+<div id="surface" role="button" tabindex="0" aria-label="設定画面に戻る" hidden></div>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), distance=$('distance'), curve=$('curve'), settings=$('settings'), surface=$('surface'), start=$('start');
+const middle=$('middle'),softness=$('softness'),previewDist=$('previewDist');
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const gx=59,gy=20,gw=259,gh=150,graphMax=40;
+let mode='wb', running=false, starting=false, lastGray=null, lastSample=null, watchdog=null, trial=null, calibration=null;
+const vec=a=>a&&[a.x,a.y,a.z].every(Number.isFinite)?[a.x,a.y,a.z]:null;
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const norm=a=>Math.hypot(...a);
+const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const mean=xs=>[0,1,2].map(i=>xs.reduce((s,v)=>s+v[i],0)/xs.length);
+function fraction(cm){const q=Math.pow(clamp(cm/Number(distance.value),0,1),Number(curve.value)),k=Number(middle.value);const a=q**k,b=(1-q)**k;return a/(a+b);}
+// CSS gradient is anchored at the bottom of the display. At endpoints the
+// entire display is a single exact color, irrespective of boundary softness.
+function background(cm){
+  const f=fraction(cm),initial=mode==='wb'?'#fff':'#000',target=mode==='wb'?'#000':'#fff';
+  if(f<=0)return initial;if(f>=1)return target;
+  const w=Number(softness.value),center=f*(100+w)-w/2;
+  return `linear-gradient(to top, ${target} ${(center-w/2).toFixed(3)}%, ${initial} ${(center+w/2).toFixed(3)}%)`;
+}
+function updatePreview(){ $('previewValue').textContent=previewDist.value+' cm';$('softValue').textContent=softness.value+'%';$('preview').style.background=background(Number(previewDist.value)); }
+function graphY(cm){return gy+gh*(1-fraction(cm));}
+function updateGraph(){
+  $('axisTop').textContent=mode==='wb'?'黒':'白';$('axisBottom').textContent=mode==='wb'?'白':'黒';
+  updatePreview();$('distanceValue').textContent=distance.value+' cm';distance.setAttribute('aria-valuetext',distance.value+'センチメートル');
+  curve.setAttribute('aria-valuetext',Number(curve.value)<1?'最初に大きく変化':Number(curve.value)===1?'均等に変化':'最後に大きく変化（'+curve.value+'）');
+  const end=Number(distance.value),x=gx+gw*end/graphMax;
+  $('finish').setAttribute('x1',x);$('finish').setAttribute('x2',x);
+  const points=Array.from({length:161},(_,i)=>i/4);points.push(end);points.sort((a,b)=>a-b);
+  $('line').setAttribute('d',points.map((a,i)=>(i?'L':'M')+(gx+gw*a/graphMax).toFixed(2)+' '+graphY(a).toFixed(2)).join(' '));
+  for(const id of ['handle','hit']){$(id).setAttribute('cx',gx+gw*end/(2*graphMax));$(id).setAttribute('cy',graphY(end/2));}
+}
+function setMode(m){mode=m;$('whiteBlack').setAttribute('aria-pressed',String(m==='wb'));$('blackWhite').setAttribute('aria-pressed',String(m==='bw'));updateGraph();}
+$('whiteBlack').addEventListener('click',()=>setMode('wb'));$('blackWhite').addEventListener('click',()=>setMode('bw'));distance.addEventListener('input',updateGraph);curve.addEventListener('input',updateGraph);middle.addEventListener('input',updateGraph);softness.addEventListener('input',updatePreview);previewDist.addEventListener('input',updatePreview);for(const [id,c] of [['early',.55],['even',1],['late',2.8]]){$(id).addEventListener('click',()=>{curve.value=Math.round(c*10)/10;middle.value=1;updateGraph();});}
+let dragId=null;
+function drag(e){const svg=$('graph'),p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=svg.getScreenCTM();if(!matrix)return;const local=p.matrixTransform(matrix.inverse());const f=clamp(1-(local.y-gy)/gh,.001,.999),k=Number(middle.value),a=f**(1/k),b=(1-f)**(1/k),q=a/(a+b);curve.value=(Math.round(clamp(Math.log(q)/Math.log(.5),.4,4)*10)/10).toFixed(1);updateGraph();}
+$('hit').addEventListener('pointerdown',e=>{e.preventDefault();dragId=e.pointerId;$('hit').setPointerCapture(e.pointerId);drag(e);});
+$('hit').addEventListener('pointermove',e=>{if(e.pointerId===dragId)drag(e);});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])$('hit').addEventListener(type,()=>{dragId=null;});
+function showStatus(s){$('status').textContent=s;$('status').hidden=!s;}
+function paint(cm){const f=fraction(cm),bg=background(cm);if(bg===lastGray)return;lastGray=bg;surface.style.background=bg;const top=f>=1?(mode==='wb'?'#000':'#fff'):(mode==='wb'?'#fff':'#000');document.documentElement.style.backgroundColor=top;document.body.style.backgroundColor=top;document.querySelector('meta[name="theme-color"]').setAttribute('content',top);}
+// Single upward lift. The initial gravity direction fixes the vertical axis;
+// no rotation angle is used to control the visual stimulus.
+class LiftEstimator {
+  constructor(){this.phase='ready';this.lastT=null;this.prevA=0;this.v=0;this.x=0;this.peak=0;this.onset=0;this.began=0;this.braked=false;this.quiet=0;}
+  step(a,t){
+    if(this.phase==='held')return this.peak;
+    const dt=this.lastT===null?0:(t-this.lastT)/1000;this.lastT=t;
+    if(dt<=0||dt>.12){this.prevA=a;return this.peak;}
+    // Acceleration deadband, applied only to very small noise.
+    const next=Math.abs(a)<.05?0:a;
+    if(this.phase==='ready'){
+      if(next>.18){if(!this.onset){this.onset=t;this.v=0;this.x=0;}const v0=this.v;this.v+=Math.max(0,(this.prevA+next)*.5)*dt;this.x+=(v0+this.v)*.5*dt;
+        if(t-this.onset>=25){this.phase='moving';this.began=this.onset;this.peak=this.x;}}
+      else{this.onset=0;this.v=0;this.x=0;}
+      this.prevA=next;return this.peak;
+    }
+    if(next<-.15)this.braked=true;
+    const oldV=this.v;
+    this.v=clamp(this.v+(this.prevA+next)*.5*dt,-1.5,2.5);
+    this.x=clamp(this.x+(oldV+this.v)*.5*dt,-.05,1);
+    this.peak=Math.max(this.peak,this.x);this.prevA=next;
+    // After deceleration, stop integration when the sensor is quiet.
+    // Hold the last stimulus so sensor drift cannot change it at rest.
+    if(this.braked&&Math.abs(next)<.18&&Math.abs(this.v)<.12){this.quiet+=dt;}else{this.quiet=0;}
+    if(this.quiet>=.12||(this.braked&&this.v<-.035)||t-this.began>2500){this.phase='held';this.v=0;}
+    return this.peak;
+  }
+}
+function restore(message=''){
+  running=false;starting=false;trial=null;calibration=null;clearTimeout(watchdog);surface.hidden=true;settings.hidden=false;document.body.classList.remove('running');document.documentElement.style.backgroundColor='#fff';document.body.style.backgroundColor='#fff';document.querySelector('meta[name="theme-color"]').setAttribute('content','#ffffff');start.disabled=false;start.textContent='スタート';showStatus(message);
+}
+function motion(e){
+  const g=vec(e.accelerationIncludingGravity),a=vec(e.acceleration),t=performance.now();
+  if(!g)return;
+  const s={g,a,t};lastSample=s;
+  if(calibration){if(t>=calibration.after)calibration.samples.push(s);return;}
+  if(!running||!trial)return;
+  if(t-trial.lastT>150&&trial.est.phase==='moving'){restore('センサーの取得が中断されました。机に戻して再試行してください。');return;}
+  trial.lastT=t;
+  let linear;
+  if(trial.useLinear){
+    if(!a)return;
+    linear=sub(a,trial.bias);
+    const grav=sub(g,a),n=norm(grav);
+    if(n>5&&dot(grav,trial.up)/n<Math.cos(15*Math.PI/180)){
+      trial.tiltSince??=t;
+      if(t-trial.tiltSince>120){restore('スマホが傾きました。水平に保ってもう一度試してください。');return;}
+    }else trial.tiltSince=null;
+  }else{
+    // Fallback for browsers without gravity-free acceleration.
+    linear=sub(g,trial.baseG);
+  }
+  const vertical=dot(linear,trial.up);
+  // Very light smoothing to suppress sensor noise without a long lag.
+  trial.filtered=.65*vertical+.35*trial.filtered;
+  paint(100*trial.est.step(trial.filtered,t));
+}
+window.addEventListener('devicemotion',motion,{passive:true});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+start.addEventListener('click',async()=>{
+  if(starting||running)return;showStatus('');
+  if(!window.isSecureContext){showStatus('加速度センサーを使うにはHTTPSのページをスマホで開いてください。');return;}
+  if(!window.DeviceMotionEvent){showStatus('このブラウザは加速度センサーに対応していません。iPhoneのSafariなどで開いてください。');return;}
+  starting=true;start.disabled=true;start.textContent='準備中…（動かさないでください）';
+  try{if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted'){restore('動作と方向へのアクセスを許可してください。');return;}}catch{restore('加速度センサーへのアクセスを許可してください。');return;}
+  if(!starting)return;
+  calibration={after:performance.now()+250,samples:[]};
+  const until=performance.now()+3000;
+  while(starting&&performance.now()<until){
+    const ss=calibration.samples;
+    if(ss.length>=8&&ss.at(-1).t-ss[0].t>=500){
+      const recent=ss.filter(s=>s.t>=ss.at(-1).t-550);
+      if(recent.length>=8&&recent.at(-1).t-recent[0].t>=450){
+        const baseG=mean(recent.map(s=>s.g)),gLen=norm(baseG);
+        const spread=Math.max(...recent.map(s=>norm(sub(s.g,baseG))));
+        const useLinear=recent.every(s=>s.a!==null);
+        const bias=useLinear?mean(recent.map(s=>s.a)):[0,0,0];
+        if(gLen>7&&gLen<12&&spread<.35&&(!useLinear||norm(bias)<.5)){
+          if(Math.abs(baseG[2])/gLen<Math.cos(12*Math.PI/180)){restore('画面を上にして机に水平に置いてください。');return;}
+          trial={baseG,up:baseG.map(v=>v/gLen),bias,useLinear,est:new LiftEstimator(),filtered:0,lastT:performance.now(),tiltSince:null};break;
+        }
+      }
+      if(ss.length>300)ss.splice(0,ss.length-300);
+    }
+    await sleep(40);
+  }
+  calibration=null;if(!starting)return;
+  if(!trial){restore(lastSample?'静止状態を確認できませんでした。机に置いたまま再試行してください。':'加速度を取得できません。Safariで開き、動作と方向へのアクセスを許可してください。');return;}
+  lastGray=null;running=true;starting=false;paint(0);settings.hidden=true;surface.hidden=false;document.body.classList.add('running');surface.focus({preventScroll:true});
+  watchdog=setTimeout(function check(){if(!running)return;if(!lastSample||performance.now()-lastSample.t>1500){restore('センサーとの接続が切れました。もう一度スタートしてください。');return;}watchdog=setTimeout(check,500);},1000);
+});
+surface.addEventListener('click',()=>restore());surface.addEventListener('keydown',e=>{if(['Enter',' ','Escape'].includes(e.key)){e.preventDefault();restore();start.focus();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(running||starting))restore('再度机に置いてスタートしてください。');});
+updateGraph();
+})();
+</script>
+</body>
+</html>
