@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Research Demo - Radial Pull White</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #ececec;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .phone {
+      position: relative;
+      width: min(92vw, 430px);
+      aspect-ratio: 9 / 19.5;
+      background: #111;
+      border-radius: 34px;
+      padding: 12px;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.23), inset 0 0 0 1px rgba(255,255,255,0.08);
+    }
+    .screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 26px;
+      overflow: hidden;
+      touch-action: none;
+      background: #000;
+      user-select: none;
+    }
+    .screenBase {
+      position: absolute;
+      inset: 0;
+      background: #000;
+    }
+    svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .hud {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 84%;
+      text-align: center;
+      z-index: 10;
+      color: rgba(255,255,255,0.88);
+      text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+      transition: opacity .25s ease;
+      pointer-events: none;
+    }
+    .status {
+      top: 18px;
+      font-size: 12px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.78);
+    }
+    .hint {
+      bottom: 26px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: rgba(255,255,255,0.92);
+    }
+    .controls {
+      position: absolute;
+      top: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      width: 86%;
+      z-index: 11;
+      transition: opacity .25s ease;
+    }
+    button {
+      appearance: none;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.92);
+      color: #111;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.16);
+    }
+    .meterWrap {
+      position: absolute;
+      left: 50%;
+      bottom: 98px;
+      transform: translateX(-50%);
+      width: 58%;
+      height: 6px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      z-index: 12;
+      transition: opacity .25s ease;
+    }
+    .meter {
+      width: 0%;
+      height: 100%;
+      background: rgba(255,255,255,0.95);
+      border-radius: 999px;
+      transition: width .04s linear;
+    }
+    .immersive .controls,
+    .immersive .hint,
+    .immersive .status,
+    .immersive .meterWrap {
+      opacity: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="screenBase"></div>
+      <svg id="scene" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="expandWhite" cx="50%" cy="53%" r="55%">
+            <stop id="radialStop1" offset="0%" stop-color="#ffffff" />
+            <stop id="radialStop2" offset="35%" stop-color="#ffffff" />
+            <stop id="radialStop3" offset="70%" stop-color="#000000" />
+            <stop id="radialStop4" offset="100%" stop-color="#000000" />
+          </radialGradient>
+          <filter id="softBlur" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="1.3" />
+          </filter>
+          <filter id="bigSoftBlur" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="2.6" />
+          </filter>
+          <linearGradient id="liftShade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="rgba(0,0,0,0.16)" />
+            <stop offset="35%" stop-color="rgba(0,0,0,0.05)" />
+            <stop offset="100%" stop-color="rgba(0,0,0,0)" />
+          </linearGradient>
+        </defs>
+
+        <rect id="bgRect" x="0" y="0" width="100" height="200" fill="#000000" />
+
+        <!-- stage 2: expanding white circle -->
+        <circle id="radialCircle" cx="50" cy="104" r="0" fill="url(#expandWhite)" filter="url(#softBlur)" opacity="1"></circle>
+
+        <!-- stage 3: whole screen turns white and is pulled upward -->
+        <path id="whiteMass"
+          d="M 8 30
+             Q 50 20 92 30
+             L 92 186
+             Q 50 196 8 186
+             Z"
+          fill="#ffffff"
+          opacity="0"
+          filter="url(#bigSoftBlur)"></path>
+
+        <path id="innerContour"
+          d="M 15 46
+             Q 50 34 85 46
+             Q 88 105 83 164
+             Q 50 181 17 164
+             Q 12 104 15 46 Z"
+          fill="none"
+          stroke="rgba(210,210,210,0.72)"
+          stroke-width="1.4"
+          opacity="0"></path>
+
+        <ellipse id="centerMark" cx="50" cy="112" rx="15" ry="11" fill="none" stroke="rgba(70,70,70,0.55)" stroke-width="1.2" opacity="0"></ellipse>
+        <text id="centerText" x="50" y="115" font-size="8.6" text-anchor="middle" fill="rgba(70,70,70,0.6)" opacity="0">PA</text>
+
+        <path id="topPull"
+          d="M 88 47
+             q 5 -2 7 2
+             q 2 6 -1 12
+             q -4 4 -8 0
+             q -2 -8 2 -14 Z"
+          fill="rgba(245,245,245,0.95)"
+          stroke="rgba(130,130,130,0.55)"
+          stroke-width="0.9"
+          opacity="0"></path>
+
+        <path id="cornerLT" d="M 0 0 L 18 0 Q 7 5 5 20 L 0 33 Z" fill="rgba(0,0,0,0.28)" opacity="0"></path>
+        <path id="cornerRT" d="M 82 0 L 100 0 L 100 33 L 95 20 Q 93 5 82 0 Z" fill="rgba(0,0,0,0.28)" opacity="0"></path>
+        <path id="cornerLB" d="M 0 167 L 5 180 Q 7 195 18 200 L 0 200 Z" fill="rgba(0,0,0,0.28)" opacity="0"></path>
+        <path id="cornerRB" d="M 82 200 Q 93 195 95 180 L 100 167 L 100 200 Z" fill="rgba(0,0,0,0.28)" opacity="0"></path>
+
+        <rect id="topShade" x="0" y="0" width="100" height="80" fill="url(#liftShade)" opacity="0"></rect>
+      </svg>
+
+      <div class="hud status" id="status">mode: drag</div>
+      <div class="controls" id="controls">
+        <button id="motionBtn">モーションを有効化</button>
+        <button id="resetBtn">リセット</button>
+      </div>
+      <div class="meterWrap"><div class="meter" id="meter"></div></div>
+      <div class="hud hint" id="hint">
+        上にドラッグ、またはiPhoneでモーションを有効化して持ち上げてください。<br>
+        黒 → 白い丸がじわじわ拡大 → 全面白＋上に引っ張られる変形になります。
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const screen = document.getElementById('screen');
+    const statusEl = document.getElementById('status');
+    const meter = document.getElementById('meter');
+    const motionBtn = document.getElementById('motionBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    const bgRect = document.getElementById('bgRect');
+    const radialCircle = document.getElementById('radialCircle');
+    const whiteMass = document.getElementById('whiteMass');
+    const innerContour = document.getElementById('innerContour');
+    const centerMark = document.getElementById('centerMark');
+    const centerText = document.getElementById('centerText');
+    const topPull = document.getElementById('topPull');
+    const cornerLT = document.getElementById('cornerLT');
+    const cornerRT = document.getElementById('cornerRT');
+    const cornerLB = document.getElementById('cornerLB');
+    const cornerRB = document.getElementById('cornerRB');
+    const topShade = document.getElementById('topShade');
+
+    const radialStop2 = document.getElementById('radialStop2');
+    const radialStop3 = document.getElementById('radialStop3');
+
+    let lift = 0;
+    let displayLift = 0;
+    let pulse = 0;
+    let pulseVelocity = 0;
+    let wobble = 0;
+    let wobbleVelocity = 0;
+
+    let dragging = false;
+    let startY = 0;
+    let usingMotion = false;
+    let motionBaseline = null;
+    let motionFiltered = 0;
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function mix(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function easeOutCubic(t) {
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function easeInOut(t) {
+      return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+    }
+
+    function setLift(next) {
+      const prev = lift;
+      lift = clamp(next, 0, 1);
+      const diff = lift - prev;
+      if (Math.abs(diff) > 0.0015) {
+        pulseVelocity += diff * 0.9;
+        wobbleVelocity += diff * 0.5;
+      }
+    }
+
+    function updateVisuals() {
+      displayLift += (lift - displayLift) * 0.18;
+
+      pulseVelocity += (0 - pulse) * 0.15;
+      pulseVelocity *= 0.76;
+      pulse += pulseVelocity;
+
+      wobbleVelocity += (0 - wobble) * 0.12;
+      wobbleVelocity *= 0.8;
+      wobble += wobbleVelocity;
+
+      meter.style.width = (displayLift * 100).toFixed(1) + '%';
+
+      const p = displayLift;
+      const stage2End = 0.72;
+      const tCircle = clamp(p / stage2End, 0, 1);
+      const tWhite = clamp((p - 0.62) / 0.38, 0, 1);
+      const tWhiteEase = easeOutCubic(tWhite);
+      const tMorph = clamp((p - 0.76) / 0.24, 0, 1);
+      const tMorphEase = easeInOut(tMorph);
+
+      // immersive mode while experiencing movement
+      if (p > 0.04) screen.classList.add('immersive');
+      else if (!dragging && !usingMotion) screen.classList.remove('immersive');
+
+      // background goes from black to white during stage 3
+      const whiteBg = Math.round(mix(0, 255, clamp((p - 0.68) / 0.24, 0, 1)));
+      bgRect.setAttribute('fill', `rgb(${whiteBg},${whiteBg},${whiteBg})`);
+
+      // stage 2 expanding radial circle
+      const radius = mix(0, 102, easeOutCubic(tCircle)) + pulse * 6;
+      radialCircle.setAttribute('r', Math.max(0, radius).toFixed(2));
+      radialCircle.setAttribute('cx', (50 + wobble * 0.8).toFixed(2));
+      radialCircle.setAttribute('cy', (104 - p * 10 - pulse * 1.2).toFixed(2));
+      radialCircle.setAttribute('opacity', (1 - tWhiteEase * 0.95).toFixed(3));
+      radialCircle.setAttribute('filter', tCircle > 0.45 ? 'url(#bigSoftBlur)' : 'url(#softBlur)');
+
+      const stop2 = mix(20, 44, tCircle);
+      const stop3 = mix(42, 74, tCircle);
+      radialStop2.setAttribute('offset', stop2.toFixed(1) + '%');
+      radialStop3.setAttribute('offset', stop3.toFixed(1) + '%');
+
+      // stage 3 white full-screen mass that is pulled upward
+      const insetX = mix(10, 2.5, tWhiteEase);
+      const topY = mix(34, 18 - pulse * 3, tMorphEase);
+      const topShoulderY = mix(30, 10 - pulse * 4, tMorphEase);
+      const bottomY = mix(184, 198, tWhiteEase);
+      const sideBulge = mix(4, 8 + wobble * 2, tMorphEase);
+      const pinch = mix(0, 6, tMorphEase);
+      const innerTop = mix(48, 30 - pulse * 2.5, tMorphEase);
+      const innerBottom = mix(166, 176, tMorphEase);
+      const innerSide = mix(15, 10.5, tMorphEase);
+      const topPullOpacity = clamp((p - 0.82) / 0.18, 0, 1);
+
+      const massPath = [
+        `M ${insetX} ${topY}`,
+        `Q 50 ${topShoulderY} ${100 - insetX} ${topY}`,
+        `Q ${100 - sideBulge} 66 ${100 - pinch} 112`,
+        `Q ${100 - insetX} 160 ${100 - sideBulge} ${bottomY - 4}`,
+        `Q 50 ${bottomY} ${sideBulge} ${bottomY - 4}`,
+        `Q ${pinch} 160 ${insetX} 112`,
+        `Q ${sideBulge} 66 ${insetX} ${topY}`,
+        'Z'
+      ].join(' ');
+      whiteMass.setAttribute('d', massPath);
+      whiteMass.setAttribute('opacity', (0.04 + tWhiteEase * 0.96).toFixed(3));
+
+      const contourPath = [
+        `M ${innerSide} ${innerTop}`,
+        `Q 50 ${innerTop - 12} ${100 - innerSide} ${innerTop}`,
+        `Q ${100 - (innerSide - 1)} 104 ${100 - innerSide - 2} ${innerBottom}`,
+        `Q 50 ${innerBottom + 10} ${innerSide + 2} ${innerBottom}`,
+        `Q ${innerSide - 1} 104 ${innerSide} ${innerTop}`,
+        'Z'
+      ].join(' ');
+      innerContour.setAttribute('d', contourPath);
+      innerContour.setAttribute('opacity', (tWhiteEase * 0.85).toFixed(3));
+
+      centerMark.setAttribute('cy', (112 - tMorphEase * 10 - pulse * 1.5).toFixed(2));
+      centerMark.setAttribute('rx', (15 + tMorphEase * 1.8).toFixed(2));
+      centerMark.setAttribute('ry', (11 - tMorphEase * 0.8).toFixed(2));
+      centerMark.setAttribute('opacity', (tMorphEase * 0.75).toFixed(3));
+      centerText.setAttribute('x', '50');
+      centerText.setAttribute('y', (115 - tMorphEase * 10 - pulse * 1.2).toFixed(2));
+      centerText.setAttribute('opacity', (tMorphEase * 0.68).toFixed(3));
+
+      const pullX = 88 + wobble * 1.3;
+      const pullY = 48 - tMorphEase * 10 - pulse * 3;
+      topPull.setAttribute('d', `M ${pullX} ${pullY} q 5 -2 7 2 q 2 6 -1 12 q -4 4 -8 0 q -2 -8 2 -14 Z`);
+      topPull.setAttribute('opacity', topPullOpacity.toFixed(3));
+
+      // corner shadows like sketch to imply material being stretched
+      const cornerOpacity = (tWhiteEase * 0.85).toFixed(3);
+      cornerLT.setAttribute('opacity', cornerOpacity);
+      cornerRT.setAttribute('opacity', cornerOpacity);
+      cornerLB.setAttribute('opacity', cornerOpacity);
+      cornerRB.setAttribute('opacity', cornerOpacity);
+      topShade.setAttribute('opacity', (tMorphEase * 0.55).toFixed(3));
+
+      requestAnimationFrame(updateVisuals);
+    }
+
+    function onPointerDown(e) {
+      dragging = true;
+      usingMotion = false;
+      motionBaseline = null;
+      statusEl.textContent = 'mode: drag';
+      screen.classList.add('immersive');
+      startY = e.clientY;
+    }
+
+    function onPointerMove(e) {
+      if (!dragging) return;
+      const dy = startY - e.clientY;
+      const normalized = clamp(dy / 280, 0, 1);
+      setLift(normalized);
+    }
+
+    function settleBack() {
+      const start = lift;
+      const duration = 780;
+      const begin = performance.now();
+      function back(now) {
+        if (dragging || usingMotion) return;
+        const p = Math.min(1, (now - begin) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        setLift(start * (1 - eased));
+        if (p < 1) requestAnimationFrame(back);
+        else screen.classList.remove('immersive');
+      }
+      requestAnimationFrame(back);
+    }
+
+    function onPointerUp() {
+      dragging = false;
+      settleBack();
+    }
+
+    screen.addEventListener('pointerdown', onPointerDown);
+    screen.addEventListener('pointermove', onPointerMove);
+    screen.addEventListener('pointerup', onPointerUp);
+    screen.addEventListener('pointercancel', onPointerUp);
+    screen.addEventListener('pointerleave', () => { if (dragging) onPointerUp(); });
+
+    async function enableMotion() {
+      try {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          const permission = await DeviceMotionEvent.requestPermission();
+          if (permission !== 'granted') {
+            statusEl.textContent = 'motion permission denied';
+            return;
+          }
+        }
+        usingMotion = true;
+        screen.classList.add('immersive');
+        statusEl.textContent = 'mode: motion';
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = 'motion unavailable';
+      }
+    }
+
+    window.addEventListener('devicemotion', (event) => {
+      if (!usingMotion) return;
+      const ay = event.accelerationIncludingGravity?.y ?? 0;
+      const az = event.accelerationIncludingGravity?.z ?? 0;
+      const raw = (-ay * 0.56) + (-az * 0.22);
+      if (motionBaseline === null) motionBaseline = raw;
+      const delta = raw - motionBaseline;
+      motionFiltered = motionFiltered * 0.84 + delta * 0.16;
+      const normalized = clamp((motionFiltered + 1.0) / 3.8, 0, 1);
+      setLift(normalized);
+    }, { passive: true });
+
+    motionBtn.addEventListener('click', enableMotion);
+
+    resetBtn.addEventListener('click', () => {
+      dragging = false;
+      usingMotion = false;
+      motionBaseline = null;
+      motionFiltered = 0;
+      lift = 0;
+      displayLift = 0;
+      pulse = 0;
+      pulseVelocity = 0;
+      wobble = 0;
+      wobbleVelocity = 0;
+      statusEl.textContent = 'mode: drag';
+      screen.classList.remove('immersive');
+    });
+
+    updateVisuals();
+  </script>
+</body>
+</html>
