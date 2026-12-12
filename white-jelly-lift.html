@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>White Jelly Lift Demo</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif; background: #f7f7f7; }
+    body { display: flex; justify-content: center; align-items: center; }
+    .phone { position: relative; width: min(92vw, 420px); aspect-ratio: 9 / 19.5; border-radius: 34px; background: #111; padding: 12px; box-shadow: 0 18px 40px rgba(0,0,0,0.22), inset 0 0 0 1px rgba(255,255,255,0.08); }
+    .screen { position: relative; width: 100%; height: 100%; border-radius: 26px; overflow: hidden; background: #ffffff; touch-action: none; user-select: none; }
+    .jelly { position: absolute; left: 50%; top: 56%; width: 62%; aspect-ratio: 1 / 1; transform: translate(-50%, -50%) scale(1, 1); border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.98) 0%, rgba(252,252,252,0.98) 38%, rgba(242,242,242,0.92) 70%, rgba(232,232,232,0.78) 100%); box-shadow: inset 0 10px 20px rgba(255,255,255,0.9), inset 0 -20px 30px rgba(220,220,220,0.65), 0 10px 30px rgba(0,0,0,0.06); filter: blur(0.2px); transition: box-shadow 0.08s linear; }
+    .jelly::before { content: ""; position: absolute; inset: 7%; border-radius: 50%; background: radial-gradient(circle at 40% 30%, rgba(255,255,255,0.98) 0%, rgba(255,255,255,0.72) 28%, rgba(255,255,255,0.20) 58%, rgba(255,255,255,0) 75%); pointer-events: none; mix-blend-mode: screen; }
+    .jelly::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: 9%; height: 18%; border-radius: 50%; background: rgba(200,200,200,0.18); filter: blur(10px); pointer-events: none; }
+    .hint, .status { position: absolute; left: 50%; transform: translateX(-50%); color: rgba(0,0,0,0.45); text-align: center; pointer-events: none; letter-spacing: 0.02em; }
+    .hint { bottom: 26px; font-size: 13px; line-height: 1.5; width: 84%; }
+    .status { top: 18px; font-size: 12px; font-weight: 600; color: rgba(0,0,0,0.42); }
+    .controls { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; width: 86%; z-index: 5; }
+    button { appearance: none; border: none; border-radius: 999px; padding: 10px 14px; background: rgba(255,255,255,0.88); color: #111; font-size: 13px; font-weight: 600; box-shadow: 0 6px 14px rgba(0,0,0,0.08); }
+    .meterWrap { position: absolute; left: 50%; bottom: 88px; transform: translateX(-50%); width: 56%; height: 6px; border-radius: 999px; background: rgba(0,0,0,0.08); overflow: hidden; }
+    .meter { width: 0%; height: 100%; border-radius: 999px; background: rgba(0,0,0,0.24); transition: width 0.04s linear; }
+  </style>
+</head>
+<body>
+  <div class="phone">
+    <div class="screen" id="screen">
+      <div class="status" id="status">mode: drag</div>
+      <div class="controls">
+        <button id="motionBtn">モーションを有効化</button>
+        <button id="resetBtn">リセット</button>
+      </div>
+      <div class="jelly" id="jelly"></div>
+      <div class="meterWrap"><div class="meter" id="meter"></div></div>
+      <div class="hint">上方向にドラッグすると、持ち上げ量に応じて白い膜がぷるんと変形します。<br>iPhoneでは「モーションを有効化」で端末の動きにも反応します。</div>
+    </div>
+  </div>
+  <script>
+    const jelly = document.getElementById("jelly");
+    const screen = document.getElementById("screen");
+    const motionBtn = document.getElementById("motionBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusEl = document.getElementById("status");
+    const meter = document.getElementById("meter");
+    let lift = 0;          // 0〜1
+    let velocity = 0;      // ぷるん用
+    let squash = 0;        // 横つぶれ
+    let wobble = 0;        // 小さなゆれ
+    let dragging = false;
+    let startY = 0;
+    let currentY = 0;
+    let usingMotion = false;
+
+    // ---- 表示更新 ----
+    function render() {
+      const moveY = -lift * 44;
+      const sx = 1 + squash * 0.18 + lift * 0.05;
+      const sy = 1 - squash * 0.12 - lift * 0.02;
+      const rotate = wobble * 3.5;
+      jelly.style.transform = `translate(-50%, -50%) translateY(${moveY}px) rotate(${rotate}deg) scale(${sx}, ${sy})`;
+      const shadowY = 10 + lift * 8;
+      const shadowBlur = 30 + lift * 16;
+      const shadowAlpha = 0.06 - lift * 0.02;
+      jelly.style.boxShadow = `
+        inset 0 10px 20px rgba(255,255,255,0.9),
+        inset 0 -20px 30px rgba(220,220,220,0.65),
+        0 ${shadowY}px ${shadowBlur}px rgba(0,0,0,${Math.max(0.02, shadowAlpha)})
+      `;
+      meter.style.width = `${lift * 100}%`;
+    }
+
+    // ---- 物理っぽいぷるんアニメーション ----
+    function animate() {
+      velocity += (0 - squash) * 0.18;
+      velocity *= 0.78;
+      squash += velocity;
+      wobble *= 0.86;
+      render();
+      requestAnimationFrame(animate);
+    }
+    animate();
+    function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+    function setLift(nextLift) {
+      const prev = lift;
+      lift = clamp(nextLift, 0, 1);
+      const diff = lift - prev;
+      if (Math.abs(diff) > 0.002) {
+        squash += diff * 1.2;
+        wobble += diff * 1.6;
+      }
+    }
+
+    // ---- ドラッグ操作 ----
+    function onPointerDown(e) {
+      dragging = true;
+      usingMotion = false;
+      statusEl.textContent = "mode: drag";
+      startY = e.clientY;
+      currentY = e.clientY;
+    }
+    function onPointerMove(e) {
+      if (!dragging) return;
+      currentY = e.clientY;
+      const dy = startY - currentY;
+      const normalized = clamp(dy / 260, 0, 1);
+      setLift(normalized);
+    }
+    function onPointerUp() {
+      dragging = false;
+      const start = lift;
+      const duration = 700;
+      const begin = performance.now();
+      function back(t) {
+        const p = Math.min(1, (t - begin) / duration);
+        const eased = 1 - Math.pow(1 - p, 3);
+        setLift(start * (1 - eased));
+        if (p < 1 && !dragging && !usingMotion) requestAnimationFrame(back);
+      }
+      requestAnimationFrame(back);
+    }
+    screen.addEventListener("pointerdown", onPointerDown);
+    screen.addEventListener("pointermove", onPointerMove);
+    screen.addEventListener("pointerup", onPointerUp);
+    screen.addEventListener("pointercancel", onPointerUp);
+    screen.addEventListener("pointerleave", () => { if (dragging) onPointerUp(); });
+
+    // ---- DeviceMotion ----
+    let motionBaseline = null;
+    let motionSmoothed = 0;
+    async function enableMotion() {
+      try {
+        if (typeof DeviceMotionEvent !== "undefined" && typeof DeviceMotionEvent.requestPermission === "function") {
+          const permission = await DeviceMotionEvent.requestPermission();
+          if (permission !== "granted") {
+            statusEl.textContent = "motion permission denied";
+            return;
+          }
+        }
+        usingMotion = true;
+        statusEl.textContent = "mode: motion";
+        motionBaseline = null;
+        window.addEventListener("devicemotion", handleMotion, { passive: true });
+      } catch (e) {
+        console.error(e);
+        statusEl.textContent = "motion unavailable";
+      }
+    }
+    function handleMotion(event) {
+      if (!usingMotion) return;
+      const ay = event.accelerationIncludingGravity?.y ?? 0;
+      const az = event.accelerationIncludingGravity?.z ?? 0;
+      // ざっくり「上方向へ持ち上げた / 傾けた」変化を見るための簡易指標
+      const raw = (-ay * 0.55) + (-az * 0.18);
+      if (motionBaseline === null) { motionBaseline = raw; }
+      const delta = raw - motionBaseline;
+      motionSmoothed = motionSmoothed * 0.82 + delta * 0.18;
+      const normalized = clamp((motionSmoothed + 1.2) / 3.8, 0, 1);
+      setLift(normalized);
+    }
+    motionBtn.addEventListener("click", enableMotion);
+    resetBtn.addEventListener("click", () => {
+      usingMotion = false;
+      dragging = false;
+      motionBaseline = null;
+      motionSmoothed = 0;
+      lift = 0;
+      velocity = 0;
+      squash = 0;
+      wobble = 0;
+      statusEl.textContent = "mode: drag";
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
