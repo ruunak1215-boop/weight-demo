@@ -1,0 +1,210 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#ffffff"><title>研究デモE｜凹みの変化</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#171717;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif}button,input{font:inherit}#settings{max-width:680px;margin:auto;padding:24px 20px 42px}h1{text-align:center;font-size:32px;letter-spacing:.04em;margin:4px 0 26px}section.group{border-top:1px solid #dedede;padding:25px 0 27px}h2{font-size:19px;margin:0 0 18px;font-weight:750}.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choice{background:white;border:2px solid #d6d6d6;border-radius:16px;padding:17px 6px;min-height:72px;font-size:16px;font-weight:700;color:#171717}.choice.active{background:#edf3ff;border:3px solid #2862ca;color:#1d55af}.bigval{font-size:34px;font-weight:750;margin:8px 0 13px}.range{width:100%;accent-color:#2862ca;height:28px;margin:0}.ticks{display:flex;justify-content:space-between;font-size:14px;color:#606060;margin-top:10px}.hint{font-size:13px;color:#696969;line-height:1.6;margin:12px 0 0}.graphWrap{position:relative;width:100%;margin:6px 0 12px}.graphWrap svg{display:block;width:100%;height:auto}.graphTitle{font-size:15px;font-weight:700;margin:22px 0 7px}.graphNote{font-size:13px;color:#666;margin:0}.primary{background:#2862ca;border:0;color:#fff;border-radius:14px;padding:17px;width:100%;font-size:19px;font-weight:750;cursor:pointer;margin-top:14px}#experience{display:none;position:fixed;inset:0;background:#fff;overflow:hidden}#canvas{display:block;width:100%;height:100%}#exit{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));border:1px solid #ddd;background:#ffffffed;border-radius:11px;padding:10px 15px;font-weight:600}#status{font-size:12px;color:#666;margin-top:10px}@media(min-width:720px){#settings{padding-top:30px}h1{font-size:38px}}@media(max-width:380px){.choice{font-size:14px;padding:12px 3px}h1{font-size:28px}}
+</style></head><body><main id="settings"><h1>研究デモ E</h1>
+<section class="group"><h2>画面の変化</h2><div class="choices"><button class="choice active" data-direction="flatToDent">直角に交わる → 凹み</button><button class="choice" data-direction="dentToFlat">凹み → 直角に交わる</button></div></section>
+<section class="group"><h2>画面の変化が完了するときの持ち上げ距離</h2><div class="bigval" id="endDistanceOut">20 cm</div><input class="range" id="endDistance" type="range" min="5" max="40" step="1" value="20"><div class="ticks"><span>5 cm</span><span>20 cm</span><span>40 cm</span></div><p class="hint">机に画面を上にして置いた状態を0 cmとし、水平のまま真上に持ち上げます。距離は加速度からの推定値です。</p></section>
+<section class="group"><h2>画面の変わり方</h2><div class="graphWrap"><svg id="curveGraph" viewBox="0 0 580 320" role="img" aria-label="持ち上げ距離と画面の凹み具合のグラフ"><g id="graphContents"></g></svg></div><div class="graphTitle">変化するタイミング</div><input class="range" id="timing" type="range" min="-100" max="100" step="5" value="0"><div class="ticks"><span>前半に大きく変化</span><span>一定</span><span>後半に大きく変化</span></div><p class="hint">スライダーを動かすとグラフの曲がり方が変わります。</p></section>
+<section class="group"><h2>最大の変形具合</h2><div class="bigval" id="deformOut">70%</div><input class="range" id="deform" type="range" min="0" max="70" step="5" value="70"><div class="ticks"><span>0%</span><span>35%</span><span>70%</span></div><p class="hint">凹みが最も大きいときの格子線の曲がり具合です。</p></section>
+<section class="group"><h2>影の濃さ</h2><div class="bigval" id="shadeOut">48%</div><input class="range" id="shade" type="range" min="0" max="100" step="1" value="48"><div class="ticks"><span>0%</span><span>50%</span><span>100%</span></div><p class="hint">下側に濃い影、上側に薄い影が広がる表現はそのままです。</p></section>
+<p class="hint">iPhone Safariで開き、机に水平に置いてスタートしてください。動作と方向へのアクセスを許可し、格子模様が表示されるまで動かさないでください。持ち上げは1回ずつ行い、終了して机に戻してから再試行してください。</p><button class="primary" id="start">スタート</button><div id="status" aria-live="polite"></div></main>
+<section id="experience"><canvas id="canvas"></canvas><button id="exit">終了</button></section>
+<script>
+'use strict';const $=id=>document.getElementById(id);let direction='flatToDent',active=false,heightCm=0,starting=false,lastSample=null,watchdog=null,trial=null,calibration=null;const val=id=>Number($(id).value);let settings={};const clamp=x=>Math.max(0,Math.min(1,x));
+function progressAt(a){const t=clamp(a/settings.end),timing=val('timing')/100,k=1+Math.abs(timing)*4;const f=timing<0?1-Math.pow(1-t,k):timing>0?Math.pow(t,k):t;return direction==='flatToDent'?f:1-f}
+function progression(a){return progressAt(a)}
+function updateSettings(){settings={end:val('endDistance'),deform:val('deform')/100,shade:val('shade')/100};$('endDistanceOut').textContent=val('endDistance')+' cm';$('deformOut').textContent=val('deform')+'%';$('shadeOut').textContent=val('shade')+'%';drawGraph()}
+['endDistance','deform','shade','timing'].forEach(id=>$(id).addEventListener('input',updateSettings));document.querySelectorAll('[data-direction]').forEach(b=>b.addEventListener('click',()=>{direction=b.dataset.direction;document.querySelectorAll('[data-direction]').forEach(x=>x.classList.toggle('active',x===b));updateSettings()}));
+function fitCanvas(c){const r=c.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));if(c.width!==w||c.height!==h){c.width=w;c.height=h}return {ctx:c.getContext('2d'),w,h}}
+let shadowCache=null;
+function getShadowTexture(w,h){
+ if(shadowCache&&shadowCache.w===w&&shadowCache.h===h)return shadowCache;
+ const cx=w*.50,cy=h*.525,rx=w*.355,ry=h*.245;
+ const shadowCy=cy+h*.055,left=cx-rx*1.30,top=shadowCy-ry*1.55;
+ const width=rx*2.60,height=ry*3.10;
+ // Render the soft shadow at 1/3 resolution: much cheaper on iPhone.
+ const iw=Math.max(1,Math.ceil(width/3)),ih=Math.max(1,Math.ceil(height/3));
+ const canvas=document.createElement('canvas');canvas.width=iw;canvas.height=ih;
+ const c=canvas.getContext('2d'),img=c.createImageData(iw,ih);
+ for(let py=0;py<ih;py++){
+  const v=(top+(py+.5)*height/ih-shadowCy)/ry;
+  for(let px=0;px<iw;px++){
+   const u=(left+(px+.5)*width/iw-cx)/rx;
+   const upperHaze=Math.exp(-1.85*(u*u+Math.pow((v+.24)/1.20,2)));
+   const lowerCore=Math.exp(-3.5*(u*u/(.85*.85)+Math.pow((v-.52)/.64,2)));
+   const lowerRim=Math.exp(-4.1*(u*u/(1.08*1.08)+Math.pow((v-.79)/.42,2)));
+   const upperWeight=v<0?.16:.16+.09*Math.min(1,v);
+   const alpha=Math.min(.85,.20*upperHaze+.98*lowerCore+.33*lowerRim+upperWeight*upperHaze)*255;
+   const k=(py*iw+px)*4;
+   img.data[k]=46;img.data[k+1]=47;img.data[k+2]=51;img.data[k+3]=Math.round(alpha);
+  }
+ }
+ c.putImageData(img,0,0);
+ shadowCache={w,h,canvas,left,top,width,height};return shadowCache;
+}
+function draw(c,a){
+ const {ctx,w,h}=fitCanvas(c),p=progression(a),D=settings.deform*p,S=settings.shade*p;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+ // Reference: the depression is an oval basin, slightly below screen center.
+ // Its lower wall is darker than its upper wall; the shadow is NOT a symmetric radial halo.
+ const cx=w*.50,cy=h*.525,rx=w*.355,ry=h*.245;
+ const smooth=(t)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+ const envelope=(x,y)=>Math.exp(-1.45*((x-cx)/rx)**2-1.12*((y-cy)/ry)**2);
+ function warp(x,y){
+   const e=envelope(x,y);
+   const edgeX=smooth(Math.min(x,w-x)/(w*.13));
+   const edgeY=smooth(Math.min(y,h-y)/(h*.12));
+   const weight=edgeX*edgeY;
+   // Pull vertical lines inward at the bowl walls. Horizontal lines dip down.
+   const xPull=D*.44*e*weight;
+   const yPull=D*h*.105*e*weight;
+   return [x-(x-cx)*xPull,y+yPull];
+ }
+ // Cache the expensive pixel shadow at reduced resolution. Reuse at each lift distance.
+ if(S>0){
+   const shadow=getShadowTexture(w,h);
+   ctx.save();ctx.globalAlpha=S;
+   ctx.drawImage(shadow.canvas,shadow.left,shadow.top,shadow.width,shadow.height);
+   ctx.restore();
+ }
+ const spacing=Math.max(27,Math.min(w/9.2,h/17));
+ ctx.strokeStyle='#161719';ctx.lineWidth=Math.max(1,Math.min(2,(window.devicePixelRatio||1)*.78));
+ ctx.lineCap='round';ctx.lineJoin='round';
+ // Horizontal lines have deep, smooth U-shaped curves around the middle.
+ for(let y=spacing*.48;y<h;y+=spacing){
+   ctx.beginPath();const steps=Math.max(65,Math.ceil(w/9));
+   for(let i=0;i<=steps;i++){
+     const x=w*i/steps,q=warp(x,y);
+     const horizontal=Math.exp(-Math.pow((x-cx)/(w*.31),2)*1.8);
+     const vertical=Math.exp(-Math.pow((y-cy)/(h*.29),2)*1.35);
+     const sag=D*h*.175*horizontal*vertical*smooth(Math.min(x,w-x)/(w*.14));
+     if(i===0)ctx.moveTo(q[0],q[1]+sag);else ctx.lineTo(q[0],q[1]+sag);
+   }ctx.stroke();
+ }
+ // Vertical lines lean toward the depression without changing the outer frame.
+ for(let x=spacing*.48;x<w;x+=spacing){
+   ctx.beginPath();const steps=Math.max(85,Math.ceil(h/9));
+   for(let i=0;i<=steps;i++){
+     const y=h*i/steps,q=warp(x,y);
+     if(i===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);
+   }ctx.stroke();
+ }
+}
+
+function drawGraph(){const el=$('graphContents'),left=100,right=548,top=22,bottom=268,W=right-left,H=bottom-top;const yFor=p=>bottom-p*H;let out='';for(let i=0;i<=4;i++){let y=top+i*H/4;out+=`<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" stroke="#e2e2e2" stroke-dasharray="5 7"/>`;}for(let i=0;i<=4;i++){let x=left+i*W/4;out+=`<line x1="${x}" y1="${top}" x2="${x}" y2="${bottom}" stroke="#e2e2e2" stroke-dasharray="5 7"/>`;}out+=`<path d="M${left} ${top}V${bottom}H${right}" fill="none" stroke="#888" stroke-width="2"/>`;out+=`<text x="${left-14}" y="${top+5}" text-anchor="end" fill="#555" font-size="17">凹み</text><text x="${left-14}" y="${bottom+5}" text-anchor="end" fill="#555" font-size="17">直角</text>`;for(const a of [0,10,20,30,40]){const x=left+a/40*W;out+=`<text x="${x}" y="${bottom+27}" text-anchor="middle" fill="#555" font-size="17">${a} cm</text>`}out+=`<text x="${(left+right)/2}" y="${bottom+48}" text-anchor="middle" fill="#555" font-size="17">持ち上げ距離（cm）</text>`;let path='';for(let a=0;a<=40;a+=.25){const x=left+a/40*W,y=yFor(progressAt(a));path+=(a===0?'M':'L')+x.toFixed(2)+' '+y.toFixed(2)+' '}out+=`<path d="${path}" fill="none" stroke="#2862ca" stroke-width="5" stroke-linecap="round"/>`;el.innerHTML=out}
+const limit=(v,min,max)=>Math.max(min,Math.min(max,v));
+const vec=a=>a&&[a.x,a.y,a.z].every(Number.isFinite)?[a.x,a.y,a.z]:null;
+const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+const norm=a=>Math.hypot(...a);
+const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const mean=xs=>[0,1,2].map(i=>xs.reduce((s,v)=>s+v[i],0)/xs.length);
+class LiftEstimator {
+  constructor(){this.phase='ready';this.lastT=null;this.prevA=0;this.v=0;this.x=0;this.peak=0;this.onset=0;this.began=0;this.braked=false;this.quiet=0;}
+  step(a,t){
+    if(this.phase==='held')return this.peak;
+    const dt=this.lastT===null?0:(t-this.lastT)/1000;this.lastT=t;
+    if(dt<=0||dt>.12){this.prevA=a;return this.peak;}
+    // Acceleration deadband, applied only to very small noise.
+    const next=Math.abs(a)<.05?0:a;
+    if(this.phase==='ready'){
+      if(next>.18){if(!this.onset){this.onset=t;this.v=0;this.x=0;}const v0=this.v;this.v+=Math.max(0,(this.prevA+next)*.5)*dt;this.x+=(v0+this.v)*.5*dt;
+        if(t-this.onset>=25){this.phase='moving';this.began=this.onset;this.peak=this.x;}}
+      else{this.onset=0;this.v=0;this.x=0;}
+      this.prevA=next;return this.peak;
+    }
+    if(next<-.15)this.braked=true;
+    const oldV=this.v;
+    this.v=limit(this.v+(this.prevA+next)*.5*dt,-1.5,2.5);
+    this.x=limit(this.x+(oldV+this.v)*.5*dt,-.05,1);
+    this.peak=Math.max(this.peak,this.x);this.prevA=next;
+    // After deceleration, stop integration when the sensor is quiet.
+    // Hold the last stimulus so sensor drift cannot change it at rest.
+    if(this.braked&&Math.abs(next)<.18&&Math.abs(this.v)<.12){this.quiet+=dt;}else{this.quiet=0;}
+    if(this.quiet>=.12||(this.braked&&this.v<-.035)||t-this.began>2500){this.phase='held';this.v=0;}
+    return this.peak;
+  }
+}
+
+let pendingFrame=false,lastDrawHeight=NaN;
+function render(){
+ if(!active||pendingFrame)return;
+ pendingFrame=true;
+ requestAnimationFrame(()=>{
+  pendingFrame=false;if(!active)return;
+  if(Number.isFinite(lastDrawHeight)&&Math.abs(progression(heightCm)-progression(lastDrawHeight))<.002&&heightCm!==0&&heightCm<settings.end)return;
+  if(Number.isFinite(lastDrawHeight)&&heightCm===lastDrawHeight)return;
+  if(Number.isFinite(lastDrawHeight)&&heightCm>=settings.end&&lastDrawHeight>=settings.end)return;
+  lastDrawHeight=heightCm;draw($('canvas'),heightCm);
+ });
+}
+function showStatus(message){$('status').textContent=message;}
+function restore(message=''){
+ active=false;starting=false;trial=null;calibration=null;clearTimeout(watchdog);
+ $('experience').style.display='none';$('settings').style.display='block';
+ $('start').disabled=false;$('start').textContent='スタート';showStatus(message);updateSettings();
+}
+function motion(e){
+  const g=vec(e.accelerationIncludingGravity),a=vec(e.acceleration),t=performance.now();
+  if(!g)return;
+  const s={g,a,t};lastSample=s;
+  if(calibration){if(t>=calibration.after)calibration.samples.push(s);return;}
+  if(!active||!trial)return;
+  if(t-trial.lastT>150&&trial.est.phase==='moving'){restore('センサーの取得が中断されました。机に戻して再試行してください。');return;}
+  trial.lastT=t;
+  let linear;
+  if(trial.useLinear){
+    if(!a)return;
+    linear=sub(a,trial.bias);
+    const grav=sub(g,a),n=norm(grav);
+    if(n>5&&dot(grav,trial.up)/n<Math.cos(15*Math.PI/180)){
+      trial.tiltSince??=t;
+      if(t-trial.tiltSince>120){restore('スマホが傾きました。水平に保ってもう一度試してください。');return;}
+    }else trial.tiltSince=null;
+  }else{
+    // Fallback for browsers without gravity-free acceleration.
+    linear=sub(g,trial.baseG);
+  }
+  const vertical=dot(linear,trial.up);
+  // Very light smoothing to suppress sensor noise without a long lag.
+  trial.filtered=.65*vertical+.35*trial.filtered;
+  heightCm=100*trial.est.step(trial.filtered,t);render();
+}
+window.addEventListener('devicemotion',motion,{passive:true});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+$('start').addEventListener('click',async()=>{
+  if(starting||active)return;showStatus('');updateSettings();
+  if(!window.isSecureContext){showStatus('加速度センサーを使うにはHTTPSのページをスマホで開いてください。');return;}
+  if(!window.DeviceMotionEvent){showStatus('このブラウザは加速度センサーに対応していません。iPhoneのSafariなどで開いてください。');return;}
+  starting=true;$('start').disabled=true;$('start').textContent='準備中…（動かさないでください）';
+  try{if(typeof DeviceMotionEvent.requestPermission==='function'&&await DeviceMotionEvent.requestPermission()!=='granted'){restore('動作と方向へのアクセスを許可してください。');return;}}catch{restore('加速度センサーへのアクセスを許可してください。');return;}
+  if(!starting)return;
+  calibration={after:performance.now()+250,samples:[]};
+  const until=performance.now()+3000;
+  while(starting&&performance.now()<until){
+    const ss=calibration.samples;
+    if(ss.length>=8&&ss.at(-1).t-ss[0].t>=500){
+      const recent=ss.filter(s=>s.t>=ss.at(-1).t-550);
+      if(recent.length>=8&&recent.at(-1).t-recent[0].t>=450){
+        const baseG=mean(recent.map(s=>s.g)),gLen=norm(baseG);
+        const spread=Math.max(...recent.map(s=>norm(sub(s.g,baseG))));
+        const useLinear=recent.every(s=>s.a!==null);
+        const bias=useLinear?mean(recent.map(s=>s.a)):[0,0,0];
+        if(gLen>7&&gLen<12&&spread<.35&&(!useLinear||norm(bias)<.5)){
+          if(Math.abs(baseG[2])/gLen<Math.cos(12*Math.PI/180)){restore('画面を上にして机に水平に置いてください。');return;}
+          trial={baseG,up:baseG.map(v=>v/gLen),bias,useLinear,est:new LiftEstimator(),filtered:0,lastT:performance.now(),tiltSince:null};break;
+        }
+      }
+      if(ss.length>300)ss.splice(0,ss.length-300);
+    }
+    await sleep(40);
+  }
+  calibration=null;if(!starting)return;
+  if(!trial){restore(lastSample?'静止状態を確認できませんでした。机に置いたまま再試行してください。':'加速度を取得できません。Safariで開き、動作と方向へのアクセスを許可してください。');return;}
+  heightCm=0;lastDrawHeight=NaN;active=true;starting=false;$('settings').style.display='none';$('experience').style.display='block';render();
+  watchdog=setTimeout(function check(){if(!active)return;if(!lastSample||performance.now()-lastSample.t>1500){restore('センサーとの接続が切れました。もう一度スタートしてください。');return;}watchdog=setTimeout(check,500);},1000);
+});
+
+$('exit').addEventListener('click',()=>restore());
+window.addEventListener('resize',()=>{shadowCache=null;lastDrawHeight=NaN;if(active)render()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(active||starting))restore('再度机に置いてスタートしてください。');});
+updateSettings();
+</script></body></html>
